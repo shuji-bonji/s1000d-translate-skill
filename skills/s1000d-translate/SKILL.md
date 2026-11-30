@@ -127,14 +127,16 @@ flowchart LR
    - 直さずに先へ進むときは、元の言語のまま残ることを利用者に伝える
 5. **`skeleton-mismatch`**: `error.expected` と `error.actual` が違う。取り出したあとに DM が変わった。**古い `skeletonHash` で再試行しない。** Phase 1 からやり直し、訳は `id` と元の `text` が同じ文だけ使い回す（元の `text` が変わった文は訳し直す）
 6. `verification` を読む。`schema.state` が `invalid` なら訳文が原因でないかを `fixes[]` の `location` で確かめる。`schema-not-found` と `not-run` は未検証と書く
+7. **`verification.schema.missingIssue` があるとき**（例: `{ "needed": "4.0", "found": ["7"] }`。writer 0.14.0 以降）は、DM の版（`needed`）の XSD が無く、XSD 検証を行っていない。writer は `write: true` でも書かない（`writeSkipped.reason` が `schema-issue-mismatch`。`allowInvalid: true` でも書かない）。**Phase 6 に進まず止め**、DM の版・見つかった XSD の版・足りない版を利用者に伝える。応答の `_notes` の先頭の文に、配布物を置くまでの操作がある。そのまま伝える: [S1000D Downloads](https://users.s1000d.org/) で `needed` の版の配布物を入手する → 「XML Schema Package」の zip を `S1000D_SPEC_DIR` の下に展開する（複数の版を並べて置ける） → verify の `list_schemas` で確かめる。配布物は、この Skill では入手しない（利用条件により再配布できない。入手するのは利用者）。利用者が置いたら `list_schemas` で確かめ、同じ引数で Phase 5 をやり直す（訳文はそのまま使える）。`schema.issueNotCompared` があるときは、版を比べられないまま検証したことを報告に書く
 
 ### Phase 6 — 書き込む
 
 利用者に、訳先の言語、書き込み先（`csdbDirs` の先頭）、`fileName`、未訳・`unapplied` の件数、`verification` を見せて確認してもらう。確認後に、同じ引数で `write: true` を付けて呼ぶ。
 
-- 応答の `written`（書いたファイル）か `writeSkipped`（`no-csdb-dir`、`write-conflict`、`schema-invalid`）を読む。書かなかったときは理由を伝えて止まる
+- 応答の `written`（書いたファイル）か `writeSkipped`（`no-csdb-dir`、`write-conflict`、`schema-invalid`、`schema-issue-mismatch`）を読む。書かなかったときは理由を伝えて止まる
 - `write-conflict`（同じ名前のファイルがある）は、利用者が上書きを明示したときだけ `overwrite: true`
 - `schema-invalid` は、利用者が明示したときだけ `allowInvalid: true`
+- `schema-issue-mismatch` は、DM の版の XSD が無いとき。`allowInvalid: true` では書けない。Phase 5 の 7 に従う
 - reader があれば、書いた DM を `read_data_module` の `section: "identAndStatus"`（または `all`）で読み、`language` と題名が訳先になっていることを利用者に見せる。**`section: "outline"` では訳先の言語も題名も出ない**（見出し・手順の番号・最初の文・大きさだけ）ので、確認には使わない。訳文の本文は `section: "content"` か `all` で読む
 - **書いた直後の DM が見えること。** reader 0.7.1 以降は、サーバーを起動した後に writer が書いた DM も次の呼び出しから見える。それより古い版は、起動時に作った CSDB の索引を使い続けるので、書いた直後の DM が見つからないことがある（`dmc` で読むとき）。その場合は reader を起動し直してから読む
 

@@ -61,7 +61,7 @@ xcomet: <使用 / 未実施（ツール未接続）>。閾値: 低得点 0.7 未
 
 | 工程 | 状態 | 備考 |
 |---|---|---|
-| XSD | <valid / invalid / schema-not-found / not-run> | <schema-not-found は「未検証」> |
+| XSD | <valid / invalid / schema-not-found / not-run> | <schema-not-found は「未検証」。`schema.missingIssue` があれば「Issue <needed> の XSD なし（見つかったのは Issue <found>）」と足りない版を書く> |
 | BREX | <passed / violations / incomplete / not-run> | |
 | 参照 | <resolved / unresolved / not-run> | <no-csdb の理由なら「CSDB のフォルダー未指定のため未実施」> |
 
