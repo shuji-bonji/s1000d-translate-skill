@@ -29,7 +29,8 @@ DM を別の言語に訳し、同じ DMC で `language` だけが違う DM を�
 writer が無いときは、止まって次を伝える。
 
 - `/plugin install s1000d-writer-mcp@shuji-bonji`
-- 設定ファイル `~/.config/s1000d-stack/config.json` の `specDir`（利用者が入手した S1000D の配布物）と `csdbDirs`（プロジェクトの CSDB）。環境変数が MCP に渡らない環境では、こちらに書く
+- 設定ファイル `~/.config/s1000d-stack/config.json` の `specDir`（利用者が入手した S1000D の配布物）と `csdbDirs`（プロジェクトの CSDB）。CSDB の外のファイルを読ませるなら `inputDirs`（入力の置き場所。読むだけ）も書く。環境変数（`S1000D_CSDB_DIR`・`S1000D_INPUT_DIRS`）が MCP に渡らない環境では、こちらに書く。書いたら MCP を起動し直す
+- CSDB と入力の置き場所は起動時の設定だけで決まる。ツールの引数で `csdbDirs` は渡せない（reader 0.26.0・verify 0.20.0・brex 0.15.0・writer 0.21.0 以降。渡すと `argument-removed`）。`path` は、絶対パスか、入力の置き場所・CSDB を基準にした相対パスで渡す。どちらの外も `outside-locations` で断られる。設定の外のファイルを読ませるための別の道は探さず、利用者に設定を頼む
 
 任意の xcomet は `/plugin install xcomet-mcp@shuji-bonji`（npm のパッケージ名は `xcomet-mcp-server`）で入る。無ければ採点は「未実施（ツール未接続）」と報告に書く。
 
@@ -57,7 +58,7 @@ flowchart LR
 - 対象の DM: DMC かファイルのパス。DM のフォルダーなら 1 件ずつ Phase 1〜6 を回す
 - **訳先の言語**: `languageIsoCode` と `countryIsoCode`（例: `en` / `US`、`ja` / `JP`）。元の言語は `extract_segments` の `language` に出る
 - 用語集と文体の決まり: `references/glossary.md` の形式。無ければ「用語集なし」で進める
-- **`csdbDirs`**: 書き込み先（先頭のフォルダー）と参照の検証に要る。分からなければ `write: false` までで進める
+- **CSDB の設定**（`S1000D_CSDB_DIR` か設定ファイルの `csdbDirs`）: 書き込み先（先頭のフォルダー）と参照の検証に要る。設定が無ければ `write: false` までで進め、設定を利用者に頼む。元の DM が入力の置き場所にあっても、訳した DM は CSDB に書く
 - 同じ DMC の訳先言語の DM が既にあるか（`list_data_modules` を `filter` の `infoCode` などで絞り、各行の言語で確かめる。reader があるとき）。あれば上書きするかを聞く（`overwrite` は利用者が明示したときだけ）
 
 ### Phase 1 — 文を取り出す
@@ -108,7 +109,7 @@ flowchart LR
 ### Phase 5 — 差し戻す（`write: false`）
 
 1. 差し戻す前に、各訳文の `{n}` の数が元と合うかを数えて確かめる
-2. `apply_segments` を `path`（または `xml`）、`skeletonHash`、`segments: [{ id, text }]`、`language`（訳先）で呼ぶ。`issueInfo` を渡すと訳した DM の版を指定できる（省略すると元の版のまま）。`csdbDirs` も渡す。`write` は省略（false）
+2. `apply_segments` を `path`（または `xml`）、`skeletonHash`、`segments: [{ id, text }]`、`language`（訳先）で呼ぶ。`issueInfo` を渡すと訳した DM の版を指定できる（省略すると元の版のまま）。`write` は省略（false）
 3. 応答の読み方:
 
 | 項目 | 意味 |
@@ -134,7 +135,7 @@ flowchart LR
 
 ### Phase 6 — 書き込む
 
-利用者に、訳先の言語、書き込み先（`csdbDirs` の先頭）、`fileName`、未訳・`unapplied` の件数、`verification` を見せて確認してもらう。確認後に、同じ引数で `write: true` を付けて呼ぶ。
+利用者に、訳先の言語、書き込み先（設定の CSDB の先頭のフォルダー）、`fileName`、未訳・`unapplied` の件数、`verification` を見せて確認してもらう。確認後に、同じ引数で `write: true` を付けて呼ぶ。
 
 - 応答の `written`（書いたファイル）か `writeSkipped`（`no-csdb-dir`、`write-conflict`、`schema-invalid`、`schema-issue-mismatch`）を読む。書かなかったときは理由を伝えて止まる
 - `write-conflict`（同じ名前のファイルがある）は、利用者が上書きを明示したときだけ `overwrite: true`
@@ -156,7 +157,7 @@ flowchart LR
 | xcomet が `{` を minor の誤りとして出す | プレースホルダーが合っていれば無視する（`references/scoring.md`） |
 | 文が 500 を超える | `xcomet_batch_evaluate` を 500 対ずつに分ける。`index` は分けた単位の位置なので、`id` との対応を呼び出しごとに作る |
 | 訳先の DM が既にある（`write-conflict`） | 上書きしてよいかを聞く。同じ DMC・言語の DM を訳し直すのか、版（`issueInfo`）を上げるのかも確かめる |
-| 訳した DM の `verification.references` が `unresolved`（`no-csdb`） | `csdbDirs` が渡っていない。訳に由来する問題ではない。渡して `write: false` の呼び出しをやり直す |
+| 訳した DM の `verification.references` が `unresolved`（`no-csdb`） | CSDB が設定されていない。訳に由来する問題ではない。利用者に設定と MCP の起動し直しを頼み、`write: false` の呼び出しをやり直す |
 | 利用者が DM 以外の文書（PDF、Markdown）の翻訳を頼む | この Skill の対象外。DM でないと伝える |
 | 利用者が訳文の文体（です・ます／だ・である）を指定していない | 利用者に聞く。聞けなければ、元の DM の文体に近い側を選び、報告に書く |
 | 機密区分が付いていて、利用者が DeepL への送信を認めない | Phase 3 を行わない。報告の DeepL の欄に「送信なし（利用者の判断）」と書く。採点は xcomet がローカルで動く構成なら行える（外部に送るかは利用者に確かめる） |
